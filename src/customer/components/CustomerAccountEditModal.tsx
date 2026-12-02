@@ -11,7 +11,14 @@ import TaxRegimeDropdown from '../../components/customers/TaxRegimeDropdown';
 import DelegacionDropdown from '../../components/customers/DelegacionDropdown';
 import FamilyMembersList from '../../components/customers/FamilyMembersList';
 import type { Customer } from '../../types/customer';
+import { getCompatibleCfdiUses } from '../../types/facturamaConfig';
 import { friendlyError } from '../utils/friendlyError';
+
+function defaultCfdiUse(taxRegime: string, current?: string) {
+  const options = getCompatibleCfdiUses(taxRegime || '');
+  if (current && options.some((o) => o.key === current)) return current;
+  return options.find((o) => o.key === 'G03')?.key || options[0]?.key || 'G03';
+}
 
 interface CustomerAccountEditModalProps {
   customer: Customer;
@@ -40,6 +47,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
     rfc: customer.rfc || '',
     invoice_name: customer.billing_name || '',
     tax_regime: customer.tax_regime || '',
+    cfdi_use: defaultCfdiUse(customer.tax_regime || '', customer.cfdi_use),
     billing_street: customer.billing_street || '',
     billing_exterior_number: customer.billing_exterior_number || '',
     billing_interior_number: customer.billing_interior_number || '',
@@ -72,6 +80,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
         rfc: formData.rfc || undefined,
         billing_name: formData.invoice_name || undefined,
         tax_regime: formData.tax_regime || undefined,
+        cfdi_use: formData.cfdi_use,
         billing_street: formData.billing_street || undefined,
         billing_exterior_number: formData.billing_exterior_number || undefined,
         billing_interior_number: formData.billing_interior_number || undefined,
@@ -82,12 +91,12 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
       };
 
       await updateCustomerProfile(mappedData);
-      setSuccess('Profile updated successfully!');
+      setSuccess('¡Perfil actualizado correctamente!');
       setTimeout(() => {
         onSave();
       }, 1500);
     } catch (err: any) {
-      setError(friendlyError(err, 'Failed to update profile'));
+      setError(friendlyError(err, 'No se pudo actualizar el perfil'));
     } finally {
       setLoading(false);
     }
@@ -97,9 +106,10 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
       <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-white border-b p-6 flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-gray-900">Edit Profile</h2>
+          <h2 className="text-2xl font-bold text-gray-900">Editar perfil</h2>
           <button
             onClick={onClose}
+            aria-label="Cerrar"
             className="text-gray-400 hover:text-gray-600 transition-colors"
           >
             <X className="h-6 w-6" />
@@ -120,11 +130,11 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
           )}
 
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Personal Information</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Información personal</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  First Name *
+                  Nombre *
                 </label>
                 <input
                   type="text"
@@ -137,7 +147,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Last Name *
+                  Apellidos *
                 </label>
                 <input
                   type="text"
@@ -150,7 +160,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Phone *
+                  Teléfono *
                 </label>
                 <input
                   type="tel"
@@ -164,12 +174,12 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Delivery Address</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Dirección de entrega</h3>
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Street Address *
+                    Calle *
                   </label>
                   <AddressAutocompleteInput
                     value={formData.street_address}
@@ -183,7 +193,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
                         postal_code: components.postalCode || prev.postal_code,
                       }));
                     }}
-                    placeholder="Search address..."
+                    placeholder="Buscar dirección..."
                     required
                     className="!py-2"
                   />
@@ -191,7 +201,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Number *
+                    Número exterior *
                   </label>
                   <input
                     type="text"
@@ -205,7 +215,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Interior Number
+                  Número interior
                 </label>
                 <input
                   type="text"
@@ -254,7 +264,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Delivery Instructions
+                  Instrucciones de entrega
                 </label>
                 <textarea
                   value={formData.delivery_instructions}
@@ -267,7 +277,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Dietary Restrictions</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Restricciones alimenticias</h3>
             <RestrictionSelector
               selectedRestrictions={formData.restrictions}
               onRestrictionsChange={(restrictions) => setFormData({ ...formData, restrictions })}
@@ -275,12 +285,12 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Family Members</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Familiares</h3>
             <FamilyMembersList customerId={customer.id} />
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Billing Information</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Información de facturación</h3>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">RFC</label>
@@ -295,7 +305,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Billing Name
+                  Nombre o razón social
                 </label>
                 <input
                   type="text"
@@ -308,14 +318,42 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
               <div>
                 <TaxRegimeDropdown
                   selectedRegime={formData.tax_regime}
-                  onRegimeSelect={(value) => setFormData({ ...formData, tax_regime: value })}
+                  onRegimeSelect={(value) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      tax_regime: value,
+                      cfdi_use: defaultCfdiUse(value, prev.cfdi_use),
+                    }))
+                  }
                 />
+              </div>
+
+              <div>
+                <label htmlFor="cfdi_use" className="block text-sm font-medium text-gray-700 mb-2">
+                  Uso de CFDI <span className="text-red-500">*</span>
+                </label>
+                <select
+                  id="cfdi_use"
+                  value={formData.cfdi_use}
+                  onChange={(e) => setFormData({ ...formData, cfdi_use: e.target.value })}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                >
+                  {getCompatibleCfdiUses(formData.tax_regime).map((use) => (
+                    <option key={use.key} value={use.key}>{use.label}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">
+                  {formData.tax_regime
+                    ? 'Solo se muestran los usos válidos para tu régimen fiscal.'
+                    : 'Elige tu régimen fiscal para ver solo los usos que te corresponden.'}
+                </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Billing Street
+                    Calle (facturación)
                   </label>
                   <input
                     type="text"
@@ -327,7 +365,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Exterior Number
+                    Número exterior
                   </label>
                   <input
                     type="text"
@@ -340,7 +378,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Interior Number
+                  Número interior
                 </label>
                 <input
                   type="text"
@@ -367,7 +405,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Neighborhood (Colonia)
+                    Colonia
                   </label>
                   <input
                     type="text"
@@ -379,7 +417,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Municipality (Delegación)
+                    Municipio o alcaldía
                   </label>
                   <input
                     type="text"
@@ -392,7 +430,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  State
+                  Estado
                 </label>
                 <input
                   type="text"
@@ -412,7 +450,7 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
               className="flex-1"
               disabled={loading}
             >
-              Cancel
+              Cancelar
             </Button>
             <Button
               type="submit"
@@ -422,12 +460,12 @@ export function CustomerAccountEditModal({ customer, onClose, onSave }: Customer
               {loading ? (
                 <span className="flex items-center justify-center">
                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                  Saving...
+                  Guardando...
                 </span>
               ) : (
                 <span className="flex items-center justify-center">
                   <Save className="h-5 w-5 mr-2" />
-                  Save Changes
+                  Guardar cambios
                 </span>
               )}
             </Button>

@@ -12,6 +12,7 @@ import RestrictionSelector from '../../../components/customers/RestrictionSelect
 import { FamilyMember } from '../../../types/familyMember';
 import { User, Mail, Phone, MapPin, FileText, CircleAlert as AlertCircle, CreditCard as Edit, Package, IdCard, Users, X, Save, Trash2 } from 'lucide-react';
 import { friendlyError } from '../../utils/friendlyError';
+import { SAT_CFDI_USES } from '../../../types/facturamaConfig';
 
 export const CustomerProfile: React.FC = () => {
   const { customer, user, loading, logout } = useCustomerAuth();
@@ -379,6 +380,14 @@ export const CustomerProfile: React.FC = () => {
               <div>
                 <label className="text-sm font-medium text-gray-500">Régimen Fiscal</label>
                 <p className="text-gray-900 mt-1">{customer.tax_regime}</p>
+              </div>
+            )}
+            {customer.cfdi_use && (
+              <div>
+                <label className="text-sm font-medium text-gray-500">Uso de CFDI</label>
+                <p className="text-gray-900 mt-1">
+                  {SAT_CFDI_USES.find((u) => u.key === customer.cfdi_use)?.label || customer.cfdi_use}
+                </p>
               </div>
             )}
             {customer.billing_street && (
