@@ -1074,7 +1074,7 @@ if (activeTab === 'test_customers') {
                     />
                   </div>
                 </div>
-                <p className="text-xs text-gray-400">Pedidos recibidos después del día/hora de corte se asignan a la semana siguiente.</p>
+                <p className="text-xs text-gray-400">Pedidos de WooCommerce recibidos después del día/hora de corte se asignan a la semana siguiente. El corte del sitio web se configura en Sitio web → Configuración → Corte de pedidos.</p>
               </div>
 
               {/* Test Mode */}

@@ -5,16 +5,17 @@ import { getCurrentMexicoDateString, getMexicoDate } from '../utils/timezone';
 export interface OrderCutoff {
   cutoff_day: number;
   cutoff_hour: number;
+  cutoff_minute: number;
 }
 
-const DEFAULT_CUTOFF: OrderCutoff = { cutoff_day: 6, cutoff_hour: 11 };
+const DEFAULT_CUTOFF: OrderCutoff = { cutoff_day: 6, cutoff_hour: 11, cutoff_minute: 0 };
 
-// Cut-off moment (Mexico City wall-clock) for a delivery date: the last cutoff_day at cutoff_hour strictly before it.
+// Cut-off moment (Mexico City wall-clock) for a delivery date: the last cutoff_day at cutoff_hour:cutoff_minute strictly before it.
 export function getCutoffForDeliveryDate(weekDate: string, cutoff: OrderCutoff): Date {
   const [year, month, day] = weekDate.split('-').map(Number);
   const delivery = new Date(year, month - 1, day);
   const daysBack = ((delivery.getDay() - cutoff.cutoff_day + 7) % 7) || 7;
-  return new Date(year, month - 1, day - daysBack, cutoff.cutoff_hour, 0, 0, 0);
+  return new Date(year, month - 1, day - daysBack, cutoff.cutoff_hour, cutoff.cutoff_minute, 0, 0);
 }
 
 export function isWeekStillOrderable(weekDate: string, cutoff: OrderCutoff): boolean {
@@ -227,7 +228,11 @@ export class WeekService {
     if (error || !data || typeof data.cutoff_day !== 'number' || typeof data.cutoff_hour !== 'number') {
       return DEFAULT_CUTOFF;
     }
-    return { cutoff_day: data.cutoff_day, cutoff_hour: data.cutoff_hour };
+    return {
+      cutoff_day: data.cutoff_day,
+      cutoff_hour: data.cutoff_hour,
+      cutoff_minute: typeof data.cutoff_minute === 'number' ? data.cutoff_minute : 0,
+    };
   }
 
   async getUpcomingWeeks(limit: number = 4): Promise<any[]> {
