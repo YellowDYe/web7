@@ -3,7 +3,8 @@ import { websiteService } from '../../services/websiteService';
 import type { Setting } from '../../types/website';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { Save, Palette, Search, Code, Upload, Image, Trash2, Check, CircleAlert as AlertCircle, CircleCheck as CheckCircle, MessageCircle, Globe, ExternalLink, Bell, Plus, X } from 'lucide-react';
+import { Save, Palette, Search, Code, Upload, Image, Trash2, Check, CircleAlert as AlertCircle, CircleCheck as CheckCircle, MessageCircle, Globe, ExternalLink, Bell, Plus, X, CalendarClock } from 'lucide-react';
+import { OrderCutoffSettings } from './OrderCutoffSettings';
 
 export const SettingsManager: React.FC = () => {
   const [settings, setSettings] = useState<Setting[]>([]);
@@ -34,6 +35,7 @@ export const SettingsManager: React.FC = () => {
     { id: 'whatsapp_settings', label: 'WhatsApp', icon: MessageCircle },
     { id: 'public_site_url', label: 'URL del Sitio', icon: Globe },
     { id: 'notification_settings', label: 'Notificaciones', icon: Bell },
+    { id: 'order_cutoff', label: 'Corte de pedidos', icon: CalendarClock },
   ];
 
   useEffect(() => {
@@ -938,6 +940,13 @@ export const SettingsManager: React.FC = () => {
         return renderSiteUrl();
       case 'notification_settings':
         return renderNotificationSettings();
+      case 'order_cutoff':
+        return (
+          <OrderCutoffSettings
+            value={editingSettings.order_cutoff}
+            onChange={(key, value) => handleSettingChange('order_cutoff', key, value)}
+          />
+        );
       default:
         return null;
     }
