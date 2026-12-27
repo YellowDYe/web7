@@ -416,7 +416,7 @@ async function handleCreatePreference(
 
   if (tipAmount > 0) {
     normalizedItems.push({
-      title: "Propina",
+      title: "Extra para la cocina",
       description: undefined,
       quantity: 1,
       unit_price: tipAmount,
