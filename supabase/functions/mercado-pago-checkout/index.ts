@@ -329,6 +329,11 @@ async function handleCreatePreference(
     return jsonResponse({ error: "Se requieren items para la preferencia" }, 400);
   }
 
+  const tipAmount = parseTipAmount(order_snapshot?.tipAmount);
+  if (tipAmount === null) {
+    return jsonResponse({ error: `El extra debe ser un monto entre $0 y ${MAX_TIP} MXN con maximo 2 decimales` }, 400);
+  }
+
   // Prices sent by the browser are a display hint only. For customer sessions we
   // re-price the cart from the database and charge that amount.
   const callerIsStaff = await isStaff(supabase, callerId);
@@ -409,6 +414,17 @@ async function handleCreatePreference(
     });
   }
 
+  if (tipAmount > 0) {
+    normalizedItems.push({
+      title: "Propina",
+      description: undefined,
+      quantity: 1,
+      unit_price: tipAmount,
+      currency_id: "MXN",
+    });
+    quotedTotal = Math.round((quotedTotal + tipAmount) * 100) / 100;
+  }
+
   if (quotedTotal < MIN_AMOUNT || quotedTotal > MAX_AMOUNT) {
     return jsonResponse({ error: "El total del pedido esta fuera del rango permitido" }, 400);
   }
@@ -431,7 +447,9 @@ async function handleCreatePreference(
       auth_user_id: callerId,
       amount: quotedTotal,
       expires_at: expiresAt.toISOString(),
-      order_snapshot: order_snapshot && typeof order_snapshot === "object" ? order_snapshot : null,
+      order_snapshot: order_snapshot && typeof order_snapshot === "object"
+        ? { ...order_snapshot, tipAmount: tipAmount.toFixed(2) }
+        : null,
     })
     .select("id")
     .maybeSingle();
@@ -809,7 +827,7 @@ async function handleConfirmOrderPayment(
 
   const { data: quote } = await supabase
     .from("payment_quotes")
-    .select("id, auth_user_id, order_id")
+    .select("id, auth_user_id, order_id, order_snapshot")
     .eq("id", quoteId)
     .maybeSingle();
   if (!quote || (!callerIsStaff && quote.auth_user_id !== callerId) ||
@@ -828,7 +846,8 @@ async function handleConfirmOrderPayment(
   const status = String(payment.status || "");
   const paidAmount = Number(payment.transaction_amount ?? 0);
   const orderTotal = Number(order.order_total_price) || 0;
-  if (status === "approved" && !(orderTotal > 0 && paidAmount + AMOUNT_TOLERANCE >= orderTotal)) {
+  const quoteTip = parseTipAmount(quote.order_snapshot?.tipAmount) ?? 0;
+  if (status === "approved" && !(orderTotal > 0 && paidAmount + AMOUNT_TOLERANCE >= orderTotal + quoteTip)) {
     console.error(`Refusing to settle order ${orderId}: paid ${paidAmount}, total ${orderTotal}`);
     return jsonResponse({ error: "El monto pagado no cubre el pedido" }, 409);
   }
@@ -837,6 +856,19 @@ async function handleConfirmOrderPayment(
     .from("payment_quotes")
     .update({ order_id: orderId, payment_id: paymentId })
     .eq("id", quoteId);
+
+  // Browser-created orders always start with tip 0; copy the validated tip from the quote.
+  if (quoteTip > 0) {
+    const { data: tipped } = await supabase
+      .from("orders")
+      .update({ tip_amount: quoteTip })
+      .eq("id", orderId)
+      .select("order_id")
+      .maybeSingle();
+    if (tipped?.order_id) {
+      await supabase.from("invoices").update({ tip_amount: quoteTip }).eq("order_id", tipped.order_id);
+    }
+  }
 
   let newlyPaid = false;
   if (status === "approved") {
@@ -874,6 +906,17 @@ async function handleConfirmOrderPayment(
     payment_type_id: payment.payment_type_id ?? null,
     newly_paid: newlyPaid,
   });
+}
+
+const MAX_TIP = 500;
+
+function parseTipAmount(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === "") return 0;
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0 || value > MAX_TIP) return null;
+  return Math.round(value * 100) / 100;
 }
 
 function jsonResponse(data: any, status = 200) {

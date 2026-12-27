@@ -3,36 +3,37 @@
 ## Product intent & audience
 
 - Mexican business/e-commerce application with electronic invoicing (CFDI) capabilities.
-- Target users: Mexican customers who need tax receipts/facturas; site must be fully in Spanish.
-- Customer profile includes personal info, delivery address, billing info (Régimen Fiscal, RFC, Uso de CFDI), order history, and invoices.
-- Weekly ordering model: orders are tied to weeks; a weekly order cutoff determines which weeks customers can order and which are blocked at payment.
+- Target users: Mexican customers who need tax receipts/facturas; site must be fully in Spanish (es-MX).
+- Customer profile includes personal info, delivery address, billing info (Régimen Fiscal, RFC, Uso de CFDI), order history, and invoices; invoices link by order number.
+- Weekly ordering model: orders tied to weeks; a weekly cutoff determines which weeks are orderable/blocked at payment.
+- Kitchen tip ("Extra") system: optional amount added to the Mercado Pago charge; 100% goes to kitchen workers.
 
 ## Brand personality & voice
 
-- Professional, tax-compliant tone; all user-facing text in Spanish (es-MX).
-- No English should appear in the UI; edit/profile flows, validation messages, and alerts must be translated.
+- Professional, tax-compliant tone; all user-facing text in Spanish; internal logs/comments may stay in English.
+- Tip flow emphasizes transparency: title "¿Gustas dar un extra?", subtitle noting the 100% goes to kitchen workers, accessible info tooltip (hover and tap for mobile), and a warning showing the exact amount entered.
 
 ## Visual design & UX direction
 
 - Stack: Vite + React (JSX), Tailwind CSS, React hooks, Lucide React icons. Avoid extra UI/icon packages.
-- Profile "Edit" modal has sections: Personal Information, Delivery Address, Billing Information.
-- Uso de CFDI: mandatory dropdown with SAT codes + descriptions, placed directly beneath "Régimen Fiscal"; filtered by selected regime, default "G03 - Gastos en general" with fallback to first valid usage.
-- Uso de CFDI displays in profile read view under "Información de Facturación", not only in edit mode.
-- Panel site settings now include a "Corte de pedidos" tab (next to "Notificaciones"): day + time picker with minutes (e.g. 11:30), plus a preview of the next cutoff and explanation that later orders shift to the next week.
-- WooCommerce settings screen shows a note pointing to where the website cutoff is changed; WooCommerce keeps its own separate cutoff.
-- Reuse existing form patterns and styling; keep consistent spacing and component conventions already in the codebase.
+- Tip selector options: "Sin extra" (default), $10, $20, $50, "Otro monto" (max $500, 2 decimals, no negatives/letters; red error blocks payment). Yellow warning shows exact custom amount in large text.
+- Tip selector placement (agreed via plan): always directly above the pay button. Desktop: inside the "Resumen" panel, above the green "Realiza tu pedido y paga" button, compact layout (buttons may wrap to two rows in the narrow panel), tooltip opens inward to avoid clipping; total updates immediately on selection. Mobile: above the total/pay bar at top of page, yellow warning adjacent to the button. Section must appear only once per viewport.
+- "Extra para la cocina" line in order summary and total; payment screen notes the total includes the extra; responsive on phone and desktop.
+- Profile "Edit" modal: Personal Information, Delivery Address, Billing Information. Uso de CFDI: mandatory dropdown with SAT codes below "Régimen Fiscal", filtered by regime, default "G03 - Gastos en general"; shown in read view under "Información de Facturación".
+- Panel site settings: "Corte de pedidos" tab (day + time with minutes, next-cutoff preview). WooCommerce keeps its own cutoff with a note pointing to the website setting.
+- Reuse existing form patterns, spacing, and component conventions.
 
 ## Decisions, constraints & rationale
 
-- Backend already stores Uso de CFDI per client and uses it when generating invoices; only the UI field was missing. Catalog/regime data reused — no new dataset.
-- Invoice generation must use the selected Uso de CFDI value.
-- Weekly cutoff is stored in site settings (default sábado 11:00, matching previous hardcoded value), separate from WooCommerce's own cutoff (explicit user choice: keep them independent).
-- Cutoff with minute precision (user requirement); used by the site to determine orderable weeks and to block payment on closed weeks.
-- Cutoff editable by admins only.
-- All profile texts, labels, buttons ("Guardar cambios", "Cancelar", "Guardando..."), and success/error messages must be in Spanish.
-- Republish the site after settings changes for customers to see them.
+- Backend stores Uso de CFDI per client; only the UI field was added.
+- Weekly cutoff stored in site settings (default sábado 11:00), minute precision, separate from WooCommerce's, admin-only editing. Republish site after settings changes for customers to see them.
+- Tip data flow: `tipAmount` at top level of `order_snapshot` in `payment_quotes` (number/string, max 2 decimals, omit/0 if none); Mercado Pago charges cart total + tip ("Propina" as separate line item, qty 1); full amount in `payment_quotes.amount`; webhook unchanged; DB validates payment ≥ cart + tip (tolerance $1), saves to `orders.tip_amount` and `invoices.tip_amount`; errors `amount_mismatch` / `invalid_tip`.
+- Clients must never write `tip_amount` directly to tables from the browser — blocked and zeroed; tip only enters via `order_snapshot`. Server re-validates the tip at checkout.
+- Implemented: server-side tip validation in `mercado-pago-checkout`, tip selector UI, tip in confirmation screen and both confirmation emails via `tip_amount` / `total_charged` (final_total stays tip-exclusive). Fixed: post-payment order-creation path previously hardcoded tip to $0; now copies tip to order/invoice on payment confirmation.
+- Future CFDI invoices will not include the tip as a sale concept (not business income).
 
 ## Open questions & assumptions
 
-- Internal logs/comments may remain in English since customers never see them.
-- Cutoff tab built but not yet verified on screen; test editing/saving the cutoff and confirm the orders page shows correct weeks after republish.
+- Tip selector relocation planned but not yet applied (user to switch to build mode); pending open question: on mobile, whether to keep the section above the top pay bar or move pay flow to page bottom (recommended: section above a pay button after order review).
+- End-to-end testing with real payments still pending: no extra, preset ($20), custom with decimals (e.g. $35.50), $500 limit, amount_mismatch cases; verify Mercado Pago charges exact total and orders/invoices show the tip. Remember to republish after changes.
+- Mercado Pago line item will read "Propina" while UI says "Extra para la cocina" — accepted naming split.
