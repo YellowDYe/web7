@@ -47,7 +47,7 @@
     },
     "mercado-pago-checkout": {
       "hasChanged": false,
-      "hash": "b8dcdc8191c0a83f0f0f8b9ed35a01fc641ce68801adfb1ff5414ae8db75bb22"
+      "hash": "3c68ea48d1082327b8c7baf92fe9646c7114c0499a88c4c3de8dd938303d8a4b"
     },
     "mercado-pago-sync": {
       "hasChanged": false,
@@ -75,7 +75,7 @@
     },
     "send-order-email": {
       "hasChanged": false,
-      "hash": "3440c6ebc443005ef2186bb9fba134ebe3973566e90daeb563d3e7dc8216985f"
+      "hash": "9c361e22d33fd05fb036cd3946185c42b84d563a5e4f397623e03102cbb2524a"
     },
     "send-password-reset": {
       "hasChanged": false,

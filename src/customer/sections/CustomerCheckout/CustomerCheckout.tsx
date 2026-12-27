@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { CircleCheck as CheckCircle, Circle as XCircle, Loader as Loader2, Trash2, ArrowLeft, CreditCard, Calendar, MapPin, User, Phone, Zap, ShieldCheck, Mail, CircleAlert as AlertCircle, Wallet, ExternalLink, Store } from 'lucide-react';
 import { useCart } from '../../contexts/CartContext';
 import PaymentCountdown from './PaymentCountdown';
+import { TipSelector } from './TipSelector';
 import { attachBrickAutofillSync, fillBrickEmail } from './brickAutofillSync';
 import { useCustomerAuth } from '../../contexts/CustomerAuthContext';
 import {
@@ -46,6 +47,9 @@ function loadMercadoPagoSdk(): Promise<void> {
 
 type CheckoutStep = 'review' | 'payment' | 'success' | 'error';
 
+const formatMoney = (amount: number) =>
+  amount.toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 });
+
 interface ConfirmationDetails {
   orderNumber: string;
   deliveryWeeks: Array<{ weekName: string; deliveryDate: string | null }>;
@@ -60,6 +64,7 @@ interface ConfirmationDetails {
     finalTotal: number;
   };
   couponCode?: string;
+  tipAmount: number;
   emailSent: boolean;
   emailError?: string;
 }
@@ -81,6 +86,9 @@ export const CustomerCheckout: React.FC = () => {
   const [mpPaymentMethods, setMpPaymentMethods] = useState<any>(null);
   const [mpCheckoutProEnabled, setMpCheckoutProEnabled] = useState(false);
   const [mpInitPoint, setMpInitPoint] = useState<string | null>(null);
+  const [tipAmount, setTipAmount] = useState(0);
+  const [tipValid, setTipValid] = useState(true);
+  const tipSnapshotRef = useRef(0);
 
   const paymentQuoteIdRef = useRef<string | null>(null);
   const brickControllerRef = useRef<any>(null);
@@ -329,6 +337,7 @@ export const CustomerCheckout: React.FC = () => {
           deliveryOptionName: snappedCart.selectedDeliveryOption?.delivery_options_name ?? '',
           totals,
           couponCode: snappedCart.appliedCoupon?.code,
+          tipAmount: tipSnapshotRef.current,
           emailSent,
           emailError,
         });
@@ -419,6 +428,7 @@ export const CustomerCheckout: React.FC = () => {
               taxAmount: snappedProteinSubtotal * 0.16,
               finalTotal: snappedProteinSubtotal * 1.16,
             },
+            tipAmount: tipSnapshotRef.current,
             emailSent,
             emailError,
           });
@@ -633,6 +643,7 @@ export const CustomerCheckout: React.FC = () => {
   const handleProceedToPayment = async () => {
     if (!customer) { setSubmitError('Informacion del cliente incompleta'); return; }
     if (!cart && !hasProteinItems) { setSubmitError('El carrito esta vacio'); return; }
+    if (!tipValid) { setSubmitError('Revisa el monto del extra: debe ser de $0 a $500 MXN con maximo 2 decimales.'); return; }
 
     if (cart && cart.orderItems.length > 0 && cart.selectedWeeks?.length) {
       const weekCountCheck = validateWeekCount(cart.planDuration, cart.selectedWeeks.length);
@@ -760,7 +771,9 @@ export const CustomerCheckout: React.FC = () => {
       proteinCartSnapshotRef.current = [...proteinCart];
       proteinSubtotalSnapshotRef.current = proteinSubtotal;
       planDiscountsSnapshotRef.current = [...planDiscounts];
-      setPaymentTotalAmount(totalAmount);
+      tipSnapshotRef.current = tipAmount;
+      const chargedAmount = Math.round((totalAmount + tipAmount) * 100) / 100;
+      setPaymentTotalAmount(chargedAmount);
 
       const pendingOrderData = {
         customer,
@@ -769,6 +782,7 @@ export const CustomerCheckout: React.FC = () => {
         proteinSubtotal: proteinSubtotalSnapshotRef.current,
         planDiscounts: planDiscountsSnapshotRef.current,
         totalAmount,
+        tipAmount: tipAmount.toFixed(2),
       };
 
       // Create MercadoPago preference (no DB order)
@@ -854,14 +868,14 @@ export const CustomerCheckout: React.FC = () => {
       setStep('payment');
 
       brickInitArgsRef.current = {
-        amount: totalAmount,
+        amount: chargedAmount,
         prefId: prefData.preference_id,
         pubKey: prefData.public_key,
         paymentMethodsConfig: mpPaymentMethods,
       };
 
       setTimeout(() => {
-        initializeBrick(totalAmount, prefData.preference_id, prefData.public_key, mpPaymentMethods);
+        initializeBrick(chargedAmount, prefData.preference_id, prefData.public_key, mpPaymentMethods);
       }, 100);
 
     } catch (err: any) {
@@ -1055,10 +1069,16 @@ export const CustomerCheckout: React.FC = () => {
                         <span className="text-sm text-gray-600">IVA (16%)</span>
                         <span className="text-sm font-medium text-gray-900">${Math.round(cd.totals.taxAmount).toLocaleString()} MXN</span>
                       </div>
+                      {cd.tipAmount > 0 && (
+                        <div className="flex justify-between px-4 py-3">
+                          <span className="text-sm text-gray-600">Extra para la cocina</span>
+                          <span className="text-sm font-medium text-gray-900">${formatMoney(cd.tipAmount)} MXN</span>
+                        </div>
+                      )}
                     </div>
                     <div className="bg-gray-900 px-4 py-4 flex justify-between items-center">
                       <span className="text-sm font-bold text-white">{isApproved ? 'Total Pagado' : 'Total a Pagar'}</span>
-                      <span className="text-xl font-bold text-white">${Math.round(cd.totals.finalTotal).toLocaleString()} MXN</span>
+                      <span className="text-xl font-bold text-white">${formatMoney(Math.round(cd.totals.finalTotal) + cd.tipAmount)} MXN</span>
                     </div>
                   </div>
                 </div>
@@ -1124,7 +1144,10 @@ export const CustomerCheckout: React.FC = () => {
                 </div>
                 <div className="sm:text-right">
                   <p className="text-gray-400 text-sm">Total a pagar</p>
-                  <p className="text-2xl font-bold text-white">${Math.round(paymentTotalAmount).toLocaleString()} MXN</p>
+                  <p className="text-2xl font-bold text-white">${formatMoney(paymentTotalAmount)} MXN</p>
+                  {tipSnapshotRef.current > 0 && (
+                    <p className="text-xs text-gray-400">Incluye ${formatMoney(tipSnapshotRef.current)} de extra para la cocina</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -1290,7 +1313,7 @@ export const CustomerCheckout: React.FC = () => {
   // --- REVIEW STEP ---
   if (!hasItems && !hasProteinItems) return null;
 
-  const checkoutTotal = cartTotals ? Math.round(cartTotals.finalTotal || 0) : 0;
+  const checkoutTotal = (cartTotals ? Math.round(cartTotals.finalTotal || 0) : 0) + tipAmount;
 
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
@@ -1309,7 +1332,7 @@ export const CustomerCheckout: React.FC = () => {
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="shrink-0">
                 <p className="text-xs text-gray-500 font-medium">Total</p>
-                <p className="text-xl font-bold text-gray-900">${checkoutTotal.toLocaleString()} <span className="text-sm font-normal text-gray-500">MXN</span></p>
+                <p className="text-xl font-bold text-gray-900">${formatMoney(checkoutTotal)} <span className="text-sm font-normal text-gray-500">MXN</span></p>
               </div>
               <button
                 onClick={handleProceedToPayment}
@@ -1381,6 +1404,13 @@ export const CustomerCheckout: React.FC = () => {
                 </div>
               </div>
             )}
+
+            <TipSelector
+              value={tipAmount}
+              onChange={setTipAmount}
+              onValidityChange={setTipValid}
+              disabled={submitting}
+            />
 
             {hasProteinItems && (
               <div className="bg-gray-50 rounded-xl p-6">
@@ -1518,9 +1548,15 @@ export const CustomerCheckout: React.FC = () => {
                       <span>-${Math.round(cart.couponDiscountAmount).toFixed(0)}</span>
                     </div>
                   )}
+                  {tipAmount > 0 && (
+                    <div className="flex justify-between border-t border-gray-200 pt-2">
+                      <span className="text-gray-600">Extra para la cocina:</span>
+                      <span className="font-medium">${formatMoney(tipAmount)}</span>
+                    </div>
+                  )}
                   <div className="pt-3 border-t border-gray-300 flex justify-between">
                     <span className="font-bold text-gray-900">Total:</span>
-                    <span className="font-bold text-xl text-red-600">${cartTotals.finalTotal.toFixed(0)}</span>
+                    <span className="font-bold text-xl text-red-600">${formatMoney(checkoutTotal)}</span>
                   </div>
                 </div>
               )}

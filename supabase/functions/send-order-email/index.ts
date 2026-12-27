@@ -30,6 +30,7 @@ interface OrderEmailRequest {
   orderStatus?: string;
   planName?: string;
   totalDishes?: number;
+  tipAmount?: number;
 }
 
 interface MailgunContext {
@@ -142,9 +143,18 @@ Deno.serve(async (req: Request) => {
 
     const mgCtx: MailgunContext = { apiKey: mailgunApiKey, domain: mailgunDomain, fromEmail, siteName };
 
+    // The tip is read from the stored order, never trusted from the request body.
+    const { data: tipRow } = await supabase
+      .from("orders")
+      .select("tip_amount")
+      .eq("order_id", params.orderNumber)
+      .maybeSingle();
+    params.tipAmount = Math.max(0, Number(tipRow?.tip_amount) || 0);
+    const totalCharged = Math.round((params.totals.finalTotal + params.tipAmount) * 100) / 100;
+
     // Send customer confirmation email
     const htmlBody = generateOrderConfirmationTemplate(params);
-    const textBody = `¡Gracias por tu pedido, ${params.customerName}! Tu número de orden es ${params.orderNumber}. Total: $${Math.round(params.totals.finalTotal)} MXN.`;
+    const textBody = `¡Gracias por tu pedido, ${params.customerName}! Tu número de orden es ${params.orderNumber}. Total: ${formatTotalCharged(params)} MXN.`;
 
     const customerMailgunId = await sendMailgun(mgCtx, {
       to: params.customerEmail,
@@ -164,7 +174,14 @@ Deno.serve(async (req: Request) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, mailgun_id: customerMailgunId, admin_mailgun_ids: adminMailgunIds }),
+      JSON.stringify({
+        success: true,
+        mailgun_id: customerMailgunId,
+        admin_mailgun_ids: adminMailgunIds,
+        final_total: params.totals.finalTotal,
+        tip_amount: params.tipAmount,
+        total_charged: totalCharged,
+      }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {
@@ -175,6 +192,19 @@ Deno.serve(async (req: Request) => {
     );
   }
 });
+
+function formatTotalCharged(params: OrderEmailRequest): string {
+  const total = Math.round(params.totals.finalTotal) + (params.tipAmount || 0);
+  return Number.isInteger(total) ? String(total) : total.toFixed(2);
+}
+
+function tipRowHtml(params: OrderEmailRequest, padding: string): string {
+  if (!params.tipAmount || params.tipAmount <= 0) return "";
+  return `<tr>
+                    <td style="padding: ${padding}; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Extra para la cocina</td>
+                    <td style="padding: ${padding}; font-size: 14px; color: #111827; font-weight: 500; text-align: right; border-bottom: 1px solid #e5e7eb;">${params.tipAmount.toFixed(2)} MXN</td>
+                  </tr>`;
+}
 
 async function sendMailgun(
   ctx: MailgunContext,
@@ -239,7 +269,7 @@ async function sendAdminNotifications(
 
   const adminHtml = generateAdminNotificationTemplate(params, ctx.siteName);
   const adminSubject = buildAdminSubject(params, ctx.siteName);
-  const adminText = `Nuevo pedido #${params.orderNumber} de ${params.customerName}. Total: $${Math.round(params.totals.finalTotal)} MXN. Estado: ${params.orderStatus || "approved"}.`;
+  const adminText = `Nuevo pedido #${params.orderNumber} de ${params.customerName}. Total: ${formatTotalCharged(params)} MXN. Estado: ${params.orderStatus || "approved"}.`;
 
   const ids: string[] = [];
   for (const email of emails) {
@@ -259,7 +289,7 @@ async function sendAdminNotifications(
 }
 
 function buildAdminSubject(params: OrderEmailRequest, siteName: string): string {
-  const total = `$${Math.round(params.totals.finalTotal)}`;
+  const total = `${formatTotalCharged(params)}`;
   const statusLabel = getStatusLabel(params.orderStatus);
   return `Nuevo Pedido #${params.orderNumber} - ${params.customerName} - ${total} MXN [${statusLabel}] - ${siteName}`;
 }
@@ -417,9 +447,10 @@ function generateAdminNotificationTemplate(params: OrderEmailRequest, siteName: 
                     <td style="padding: 10px 16px; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">IVA (16%)</td>
                     <td style="padding: 10px 16px; font-size: 14px; color: #111827; font-weight: 500; text-align: right; border-bottom: 1px solid #e5e7eb;">$${Math.round(params.totals.taxAmount)} MXN</td>
                   </tr>
+                  ${tipRowHtml(params, "10px 16px")}
                   <tr style="background-color: #f0f9ff;">
                     <td style="padding: 14px 16px; font-size: 16px; font-weight: 700; color: #111827;">Total</td>
-                    <td style="padding: 14px 16px; font-size: 20px; font-weight: 700; color: #1e3a5f; text-align: right;">$${Math.round(params.totals.finalTotal)} MXN</td>
+                    <td style="padding: 14px 16px; font-size: 20px; font-weight: 700; color: #1e3a5f; text-align: right;">${formatTotalCharged(params)} MXN</td>
                   </tr>
                 </tbody>
               </table>
@@ -599,9 +630,10 @@ function generateOrderConfirmationTemplate(params: OrderEmailRequest): string {
                     <td style="padding: 12px 16px; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">IVA (16%)</td>
                     <td style="padding: 12px 16px; font-size: 14px; color: #111827; font-weight: 500; text-align: right; border-bottom: 1px solid #e5e7eb;">$${Math.round(params.totals.taxAmount)} MXN</td>
                   </tr>
+                  ${tipRowHtml(params, "12px 16px")}
                   <tr style="background-color: #f9fafb;">
                     <td style="padding: 16px; font-size: 16px; font-weight: 700; color: #111827;">Total</td>
-                    <td style="padding: 16px; font-size: 20px; font-weight: 700; color: #dc2626; text-align: right;">$${Math.round(params.totals.finalTotal)} MXN</td>
+                    <td style="padding: 16px; font-size: 20px; font-weight: 700; color: #dc2626; text-align: right;">${formatTotalCharged(params)} MXN</td>
                   </tr>
                 </tbody>
               </table>

@@ -19,6 +19,7 @@ export const CheckoutReturn: React.FC = () => {
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
   const [totals, setTotals] = useState<OrderConfirmationData['totals'] | null>(null);
   const [failureDetail, setFailureDetail] = useState('');
+  const [tipAmount, setTipAmount] = useState(0);
   const [ticketUrl, setTicketUrl] = useState<string | null>(null);
   const processedRef = useRef(false);
 
@@ -100,6 +101,8 @@ export const CheckoutReturn: React.FC = () => {
       if (pendingCartData && !existingOrderData) {
         try {
           const { customer, cart, proteinCart, proteinSubtotal, planDiscounts } = pendingCartData;
+          const snapTip = Number(pendingCartData.tipAmount);
+          setTipAmount(Number.isFinite(snapTip) && snapTip > 0 ? snapTip : 0);
           let paymentApproved = isApproved;
           const confirmPayment = async (orderId: string) => {
             if (!paymentId || !/^\d+$/.test(paymentId)) return null;
@@ -583,9 +586,15 @@ export const CheckoutReturn: React.FC = () => {
                 <span>IVA (16%)</span>
                 <span className="font-medium text-gray-800">${Math.round(displayTotals.taxAmount).toFixed(0)} MXN</span>
               </div>
+              {tipAmount > 0 && (
+                <div className="flex justify-between text-gray-600">
+                  <span>Extra para la cocina</span>
+                  <span className="font-medium text-gray-800">${tipAmount.toFixed(2)} MXN</span>
+                </div>
+              )}
               <div className="pt-3 mt-1 border-t border-gray-200 flex justify-between">
                 <span className="font-bold text-gray-900 text-base">Total</span>
-                <span className="font-bold text-xl text-red-600">${Math.round(displayTotals.finalTotal).toFixed(0)} MXN</span>
+                <span className="font-bold text-xl text-red-600">${(Math.round(displayTotals.finalTotal) + tipAmount).toLocaleString('es-MX', { maximumFractionDigits: 2 })} MXN</span>
               </div>
             </div>
           </div>
