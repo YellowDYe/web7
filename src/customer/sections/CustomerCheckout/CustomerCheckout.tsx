@@ -111,6 +111,18 @@ export const CustomerCheckout: React.FC = () => {
   const customerRef = useRef(customer);
   customerRef.current = customer;
   const navigate = useNavigate();
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+
+  useEffect(() => {
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const update = () => {
+      setIsDesktop(mql.matches);
+      // The remounted selector starts from the current valid amount, so a pending invalid entry is discarded.
+      setTipValid(true);
+    };
+    mql.addEventListener('change', update);
+    return () => mql.removeEventListener('change', update);
+  }, []);
 
   // Snapshot cart data at the moment user clicks "Proceed to Payment"
   // so it stays available inside the brick callback even after React state changes
@@ -1326,6 +1338,17 @@ export const CustomerCheckout: React.FC = () => {
           <h1 className="text-xl font-bold font-antonio text-gray-900">Revisar Pedido</h1>
         </div>
 
+        {!isDesktop && (
+          <div className="mb-3">
+            <TipSelector
+              value={tipAmount}
+              onChange={setTipAmount}
+              onValidityChange={setTipValid}
+              disabled={submitting}
+            />
+          </div>
+        )}
+
         {/* Mobile Summary Bar */}
         {cartTotals && (
           <div className="lg:hidden mb-6 bg-white border border-gray-200 rounded-xl shadow-sm">
@@ -1404,13 +1427,6 @@ export const CustomerCheckout: React.FC = () => {
                 </div>
               </div>
             )}
-
-            <TipSelector
-              value={tipAmount}
-              onChange={setTipAmount}
-              onValidityChange={setTipValid}
-              disabled={submitting}
-            />
 
             {hasProteinItems && (
               <div className="bg-gray-50 rounded-xl p-6">
@@ -1512,7 +1528,7 @@ export const CustomerCheckout: React.FC = () => {
           </div>
 
           <div className="lg:col-span-1 hidden lg:block">
-            <div className="bg-gray-50 rounded-xl p-6 sticky top-6">
+            <div className="bg-gray-50 rounded-xl p-6 sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto">
               <h3 className="text-lg font-bold text-gray-900 mb-4">Resumen</h3>
               {cartTotals && (
                 <div className="space-y-3 text-sm mb-6">
@@ -1570,6 +1586,16 @@ export const CustomerCheckout: React.FC = () => {
                   <span className="text-xs bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full font-medium">Mercado Pago</span>
                 </div>
               </div>
+
+              {isDesktop && (
+                <TipSelector
+                  value={tipAmount}
+                  onChange={setTipAmount}
+                  onValidityChange={setTipValid}
+                  disabled={submitting}
+                  compact
+                />
+              )}
 
               <div className="space-y-3">
                 <button

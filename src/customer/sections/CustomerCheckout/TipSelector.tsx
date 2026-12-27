@@ -9,12 +9,13 @@ interface TipSelectorProps {
   onChange: (amount: number) => void;
   onValidityChange: (isValid: boolean) => void;
   disabled?: boolean;
+  compact?: boolean;
 }
 
 const formatMoney = (amount: number) =>
   amount.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onValidityChange, disabled }) => {
+export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onValidityChange, disabled, compact }) => {
   const [mode, setMode] = useState<'none' | 'preset' | 'custom'>(value > 0 ? (PRESETS.includes(value) ? 'preset' : 'custom') : 'none');
   const [customText, setCustomText] = useState(mode === 'custom' ? String(value) : '');
   const [customError, setCustomError] = useState<string | null>(null);
@@ -81,16 +82,16 @@ export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onVal
   };
 
   const chipClass = (active: boolean) =>
-    `min-h-[44px] px-4 py-2 rounded-xl border-2 text-sm font-semibold transition-all duration-200 disabled:opacity-50 ${
+    `min-h-[44px] ${compact ? 'px-3' : 'px-4'} py-2 rounded-xl border-2 text-sm font-semibold transition-all duration-200 disabled:opacity-50 ${
       active
         ? 'border-green-600 bg-green-600 text-white shadow-sm'
         : 'border-gray-200 bg-white text-gray-700 hover:border-green-400 hover:bg-green-50'
     }`;
 
   return (
-    <div className="bg-white rounded-xl p-6 border-2 border-gray-200 shadow-sm">
+    <div className={compact ? 'mb-4 pb-4 border-b border-gray-200' : 'bg-white rounded-xl p-5 border-2 border-gray-200 shadow-sm'}>
       <div className="flex items-start justify-between gap-3 mb-1">
-        <h3 className="text-lg font-bold text-gray-900 flex items-center">
+        <h3 className={`${compact ? 'text-base' : 'text-lg'} font-bold text-gray-900 flex items-center`}>
           <HandHeart className="w-5 h-5 mr-2 text-green-600" /> ¿Gustas dar un extra?
         </h3>
         <div className="relative" ref={infoRef}>
@@ -108,14 +109,14 @@ export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onVal
           {showInfo && (
             <div
               role="tooltip"
-              className="absolute right-0 top-full mt-2 w-64 z-20 rounded-lg bg-gray-900 px-4 py-3 text-xs leading-relaxed text-white shadow-lg"
+              className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-3rem)] z-20 rounded-lg bg-gray-900 px-4 py-3 text-xs leading-relaxed text-white shadow-lg"
             >
               El 100% de este monto se entrega a los trabajadores de nuestra cocina, quienes preparan tus comidas cada semana.
             </div>
           )}
         </div>
       </div>
-      <p className="text-sm text-gray-600 mb-4">El 100% ira dirigido a los trabajadores de la cocina.</p>
+      <p className={`text-sm text-gray-600 ${compact ? 'mb-3' : 'mb-4'}`}>El 100% ira dirigido a los trabajadores de la cocina.</p>
 
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={disabled} onClick={selectNone} className={chipClass(mode === 'none')}>
@@ -142,7 +143,7 @@ export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onVal
           <label htmlFor="tip-custom" className="block text-sm font-medium text-gray-700 mb-1">
             Monto del extra (maximo ${MAX_TIP} MXN)
           </label>
-          <div className="relative max-w-xs">
+          <div className={`relative ${compact ? '' : 'max-w-xs'}`}>
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
             <input
               id="tip-custom"
