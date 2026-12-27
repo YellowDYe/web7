@@ -16,7 +16,8 @@
 ## Visual design & UX direction
 
 - Stack: Vite + React (JSX), Tailwind CSS, React hooks, Lucide React icons. Avoid extra UI/icon packages.
-- Tip selector lives in the "Revisar pedido" screen (user-confirmed). Options: "Sin extra" (default), $10, $20, $50, "Otro monto" (max $500, 2 decimals, no negatives/letters; red error blocks payment). Yellow warning shows exact custom amount in large text.
+- Tip selector options: "Sin extra" (default), $10, $20, $50, "Otro monto" (max $500, 2 decimals, no negatives/letters; red error blocks payment). Yellow warning shows exact custom amount in large text.
+- Tip selector placement (agreed via plan): always directly above the pay button. Desktop: inside the "Resumen" panel, above the green "Realiza tu pedido y paga" button, compact layout (buttons may wrap to two rows in the narrow panel), tooltip opens inward to avoid clipping; total updates immediately on selection. Mobile: above the total/pay bar at top of page, yellow warning adjacent to the button. Section must appear only once per viewport.
 - "Extra para la cocina" line in order summary and total; payment screen notes the total includes the extra; responsive on phone and desktop.
 - Profile "Edit" modal: Personal Information, Delivery Address, Billing Information. Uso de CFDI: mandatory dropdown with SAT codes below "Régimen Fiscal", filtered by regime, default "G03 - Gastos en general"; shown in read view under "Información de Facturación".
 - Panel site settings: "Corte de pedidos" tab (day + time with minutes, next-cutoff preview). WooCommerce keeps its own cutoff with a note pointing to the website setting.
@@ -28,10 +29,11 @@
 - Weekly cutoff stored in site settings (default sábado 11:00), minute precision, separate from WooCommerce's, admin-only editing. Republish site after settings changes for customers to see them.
 - Tip data flow: `tipAmount` at top level of `order_snapshot` in `payment_quotes` (number/string, max 2 decimals, omit/0 if none); Mercado Pago charges cart total + tip ("Propina" as separate line item, qty 1); full amount in `payment_quotes.amount`; webhook unchanged; DB validates payment ≥ cart + tip (tolerance $1), saves to `orders.tip_amount` and `invoices.tip_amount`; errors `amount_mismatch` / `invalid_tip`.
 - Clients must never write `tip_amount` directly to tables from the browser — blocked and zeroed; tip only enters via `order_snapshot`. Server re-validates the tip at checkout.
-- Implemented: server-side tip validation in `mercado-pago-checkout`, tip selector UI, tip in confirmation screen and both confirmation emails via `tip_amount` / `total_charged` (final_total stays tip-exclusive). Fixed: the post-payment order-creation path previously hardcoded tip to $0; it now copies tip to order/invoice on payment confirmation.
+- Implemented: server-side tip validation in `mercado-pago-checkout`, tip selector UI, tip in confirmation screen and both confirmation emails via `tip_amount` / `total_charged` (final_total stays tip-exclusive). Fixed: post-payment order-creation path previously hardcoded tip to $0; now copies tip to order/invoice on payment confirmation.
 - Future CFDI invoices will not include the tip as a sale concept (not business income).
 
 ## Open questions & assumptions
 
+- Tip selector relocation planned but not yet applied (user to switch to build mode); pending open question: on mobile, whether to keep the section above the top pay bar or move pay flow to page bottom (recommended: section above a pay button after order review).
 - End-to-end testing with real payments still pending: no extra, preset ($20), custom with decimals (e.g. $35.50), $500 limit, amount_mismatch cases; verify Mercado Pago charges exact total and orders/invoices show the tip. Remember to republish after changes.
 - Mercado Pago line item will read "Propina" while UI says "Extra para la cocina" — accepted naming split.
