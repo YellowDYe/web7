@@ -3,14 +3,16 @@ import { websiteService } from '../../services/websiteService';
 import type { Setting } from '../../types/website';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { Save, Palette, Search, Code, Upload, Image, Trash2, Check, CircleAlert as AlertCircle, CircleCheck as CheckCircle, MessageCircle, Globe, ExternalLink, Bell, Plus, X, CalendarClock } from 'lucide-react';
+import { Save, Palette, Search, Code, Upload, Image, Trash2, Check, CircleAlert as AlertCircle, CircleCheck as CheckCircle, MessageCircle, Globe, ExternalLink, Bell, Plus, X, CalendarClock, HandHeart } from 'lucide-react';
 import { OrderCutoffSettings } from './OrderCutoffSettings';
+import { TipPresetSettings } from './TipPresetSettings';
 
 export const SettingsManager: React.FC = () => {
   const [settings, setSettings] = useState<Setting[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('global_styles');
   const [editingSettings, setEditingSettings] = useState<Record<string, any>>({});
+  const [tabValid, setTabValid] = useState(true);
   const [saveStatus, setSaveStatus] = useState<{
     type: 'success' | 'error' | null;
     message: string;
@@ -36,6 +38,7 @@ export const SettingsManager: React.FC = () => {
     { id: 'public_site_url', label: 'URL del Sitio', icon: Globe },
     { id: 'notification_settings', label: 'Notificaciones', icon: Bell },
     { id: 'order_cutoff', label: 'Corte de pedidos', icon: CalendarClock },
+    { id: 'tip_presets', label: 'Extra para la cocina', icon: HandHeart },
   ];
 
   useEffect(() => {
@@ -947,6 +950,14 @@ export const SettingsManager: React.FC = () => {
             onChange={(key, value) => handleSettingChange('order_cutoff', key, value)}
           />
         );
+      case 'tip_presets':
+        return (
+          <TipPresetSettings
+            value={editingSettings.tip_presets}
+            onChange={(duration, tier) => handleSettingChange('tip_presets', duration, tier)}
+            onValidityChange={setTabValid}
+          />
+        );
       default:
         return null;
     }
@@ -1018,7 +1029,7 @@ export const SettingsManager: React.FC = () => {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               {settingTabs.find(tab => tab.id === activeTab)?.label}
-              <Button onClick={() => saveSetting(activeTab)} size="sm">
+              <Button onClick={() => saveSetting(activeTab)} size="sm" disabled={!tabValid}>
                 <Save className="w-4 h-4 mr-2" />
                 Save
               </Button>

@@ -329,9 +329,10 @@ async function handleCreatePreference(
     return jsonResponse({ error: "Se requieren items para la preferencia" }, 400);
   }
 
-  const tipAmount = parseTipAmount(order_snapshot?.tipAmount);
+  const tipMax = await getTipMax(supabase, order_snapshot?.cart?.planDuration);
+  const tipAmount = parseTipAmount(order_snapshot?.tipAmount, tipMax);
   if (tipAmount === null) {
-    return jsonResponse({ error: `El extra debe ser un monto entre $0 y ${MAX_TIP} MXN con maximo 2 decimales` }, 400);
+    return jsonResponse({ error: `El extra debe ser un monto entre $0 y ${tipMax} MXN con maximo 2 decimales` }, 400);
   }
 
   // Prices sent by the browser are a display hint only. For customer sessions we
@@ -416,7 +417,7 @@ async function handleCreatePreference(
 
   if (tipAmount > 0) {
     normalizedItems.push({
-      title: "Propina",
+      title: "Extra para la cocina",
       description: undefined,
       quantity: 1,
       unit_price: tipAmount,
@@ -846,7 +847,7 @@ async function handleConfirmOrderPayment(
   const status = String(payment.status || "");
   const paidAmount = Number(payment.transaction_amount ?? 0);
   const orderTotal = Number(order.order_total_price) || 0;
-  const quoteTip = parseTipAmount(quote.order_snapshot?.tipAmount) ?? 0;
+  const quoteTip = parseTipAmount(quote.order_snapshot?.tipAmount, TIP_MAX_LIMIT) ?? 0;
   if (status === "approved" && !(orderTotal > 0 && paidAmount + AMOUNT_TOLERANCE >= orderTotal + quoteTip)) {
     console.error(`Refusing to settle order ${orderId}: paid ${paidAmount}, total ${orderTotal}`);
     return jsonResponse({ error: "El monto pagado no cubre el pedido" }, 409);
@@ -908,14 +909,27 @@ async function handleConfirmOrderPayment(
   });
 }
 
-const MAX_TIP = 500;
+const DEFAULT_TIP_MAX = 500;
+const TIP_MAX_LIMIT = 10000;
 
-function parseTipAmount(raw: unknown): number | null {
+async function getTipMax(supabase: any, planDuration: unknown): Promise<number> {
+  const key = [1, 2, 4].includes(Number(planDuration)) ? String(Number(planDuration)) : "1";
+  const { data, error } = await supabase
+    .from("cms_settings")
+    .select("value")
+    .eq("setting_name", "tip_presets")
+    .maybeSingle();
+  if (error) console.error("Could not load tip_presets:", error.message);
+  const max = Number(data?.value?.[key]?.max);
+  return Number.isFinite(max) && max > 0 && max <= TIP_MAX_LIMIT ? max : DEFAULT_TIP_MAX;
+}
+
+function parseTipAmount(raw: unknown, max: number): number | null {
   if (raw === undefined || raw === null || raw === "") return 0;
   const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
   const value = Number(text);
-  if (!Number.isFinite(value) || value < 0 || value > MAX_TIP) return null;
+  if (!Number.isFinite(value) || value < 0 || value > max) return null;
   return Math.round(value * 100) / 100;
 }
 

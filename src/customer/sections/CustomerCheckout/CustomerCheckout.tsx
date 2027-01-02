@@ -4,6 +4,7 @@ import { CircleCheck as CheckCircle, Circle as XCircle, Loader as Loader2, Trash
 import { useCart } from '../../contexts/CartContext';
 import PaymentCountdown from './PaymentCountdown';
 import { TipSelector } from './TipSelector';
+import { resolveTipTier } from '../../../utils/tipPresets';
 import { attachBrickAutofillSync, fillBrickEmail } from './brickAutofillSync';
 import { useCustomerAuth } from '../../contexts/CustomerAuthContext';
 import {
@@ -89,6 +90,7 @@ export const CustomerCheckout: React.FC = () => {
   const [tipAmount, setTipAmount] = useState(0);
   const [tipValid, setTipValid] = useState(true);
   const tipSnapshotRef = useRef(0);
+  const [tipSetting, setTipSetting] = useState<unknown>(null);
 
   const paymentQuoteIdRef = useRef<string | null>(null);
   const brickControllerRef = useRef<any>(null);
@@ -157,6 +159,25 @@ export const CustomerCheckout: React.FC = () => {
     };
     fetchCheckoutConfig();
   }, []);
+
+  useEffect(() => {
+    supabase
+      .from('cms_settings')
+      .select('value')
+      .eq('setting_name', 'tip_presets')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data) setTipSetting(data.value);
+      });
+  }, []);
+
+  const tipTier = useMemo(() => resolveTipTier(tipSetting, cart?.planDuration), [tipSetting, cart?.planDuration]);
+  const tipTierKey = `${tipTier.presets.join('-')}|${tipTier.max}`;
+
+  useEffect(() => {
+    setTipAmount(0);
+    setTipValid(true);
+  }, [tipTierKey]);
 
   const cartSnapshotRef = useRef<typeof cart>(null);
   const proteinCartSnapshotRef = useRef<typeof proteinCart>([]);
@@ -1341,9 +1362,12 @@ export const CustomerCheckout: React.FC = () => {
         {!isDesktop && (
           <div className="mb-3">
             <TipSelector
+              key={tipTierKey}
               value={tipAmount}
               onChange={setTipAmount}
               onValidityChange={setTipValid}
+              presets={tipTier.presets}
+              max={tipTier.max}
               disabled={submitting}
             />
           </div>
@@ -1589,9 +1613,12 @@ export const CustomerCheckout: React.FC = () => {
 
               {isDesktop && (
                 <TipSelector
+                  key={tipTierKey}
                   value={tipAmount}
                   onChange={setTipAmount}
                   onValidityChange={setTipValid}
+                  presets={tipTier.presets}
+                  max={tipTier.max}
                   disabled={submitting}
                   compact
                 />
