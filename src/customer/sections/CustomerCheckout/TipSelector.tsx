@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { HandHeart, Info, TriangleAlert as AlertTriangle } from 'lucide-react';
 
-export const MAX_TIP = 500;
-const PRESETS = [10, 20, 50];
-
 interface TipSelectorProps {
   value: number;
   onChange: (amount: number) => void;
   onValidityChange: (isValid: boolean) => void;
+  presets: number[];
+  max: number;
   disabled?: boolean;
   compact?: boolean;
 }
@@ -15,8 +14,8 @@ interface TipSelectorProps {
 const formatMoney = (amount: number) =>
   amount.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onValidityChange, disabled, compact }) => {
-  const [mode, setMode] = useState<'none' | 'preset' | 'custom'>(value > 0 ? (PRESETS.includes(value) ? 'preset' : 'custom') : 'none');
+export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onValidityChange, presets, max, disabled, compact }) => {
+  const [mode, setMode] = useState<'none' | 'preset' | 'custom'>(value > 0 ? (presets.includes(value) ? 'preset' : 'custom') : 'none');
   const [customText, setCustomText] = useState(mode === 'custom' ? String(value) : '');
   const [customError, setCustomError] = useState<string | null>(null);
   const [showInfo, setShowInfo] = useState(false);
@@ -70,8 +69,8 @@ export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onVal
       return;
     }
     const amount = Number(trimmed);
-    if (amount > MAX_TIP) {
-      setCustomError(`El monto maximo es $${MAX_TIP} MXN.`);
+    if (amount > max) {
+      setCustomError(`El monto maximo es ${max} MXN.`);
       onValidityChange(false);
       onChange(0);
       return;
@@ -122,7 +121,7 @@ export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onVal
         <button type="button" disabled={disabled} onClick={selectNone} className={chipClass(mode === 'none')}>
           Sin extra
         </button>
-        {PRESETS.map((amount) => (
+        {presets.map((amount) => (
           <button
             key={amount}
             type="button"
@@ -130,7 +129,7 @@ export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onVal
             onClick={() => selectPreset(amount)}
             className={chipClass(mode === 'preset' && value === amount)}
           >
-            ${amount}
+            ${Number.isInteger(amount) ? amount : formatMoney(amount)}
           </button>
         ))}
         <button type="button" disabled={disabled} onClick={selectCustom} className={chipClass(mode === 'custom')}>
@@ -141,7 +140,7 @@ export const TipSelector: React.FC<TipSelectorProps> = ({ value, onChange, onVal
       {mode === 'custom' && (
         <div className="mt-4">
           <label htmlFor="tip-custom" className="block text-sm font-medium text-gray-700 mb-1">
-            Monto del extra (maximo ${MAX_TIP} MXN)
+            Monto del extra (maximo ${max} MXN)
           </label>
           <div className={`relative ${compact ? '' : 'max-w-xs'}`}>
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
